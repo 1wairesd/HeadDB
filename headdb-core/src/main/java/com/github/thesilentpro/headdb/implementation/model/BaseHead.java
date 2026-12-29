@@ -13,7 +13,6 @@ public class BaseHead implements Head {
     private final String texture;
     private final String category;
     private final List<String> tags;
-    private ItemStack item;
 
     public BaseHead(int id, String name, String texture, String category, List<String> tags) {
         this.id = id;
@@ -25,10 +24,7 @@ public class BaseHead implements Head {
 
     @Override
     public ItemStack getItem() {
-        if (this.item == null) {
-            this.item = ItemFactoryRegistry.get().asItem(this);
-        }
-        return this.item.clone(); // Returns a clone of the original to avoid modifying it.
+        return ItemFactoryRegistry.copyItem(this);
     }
 
     @Override

@@ -1,7 +1,6 @@
 package com.github.thesilentpro.headdb.core;
 
 import java.util.List;
-import java.util.function.BiConsumer;
 
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
@@ -75,10 +74,10 @@ public class HeadDB extends JavaPlugin {
         // Init database
         int databaseThreads = config.getDatabaseThreads();
         this.headDatabase = new BaseHeadDatabase(Utils.executorService(databaseThreads, "Head Database Worker"), config.resolveEnabledIndexes());
-        this.headDatabase.update().thenAcceptAsync(heads -> DATABASE_UPDATE_ACTION.accept(config, heads), Compatibility.getMainThreadExecutor(this));
+        var initialLoad = this.headDatabase.update();
         this.headApi = new BaseHeadAPI(config.getApiThreads(), headDatabase);
         this.menuManager = new MenuManager(this);
-        this.headDatabase.onReady().thenRunAsync(() -> this.menuManager.registerDefaults(this));
+        initialLoad.thenAcceptAsync(this::catalogReady, Compatibility.getMainThreadExecutor(this));
         this.playerStorage = new PlayerStorage();
         this.playerStorage.load();
         this.getServer().getScheduler().runTaskTimerAsynchronously(this, () -> this.playerStorage.save(), config.getPlayerStorageSaveInterval() * 20L, config.getPlayerStorageSaveInterval() * 20L);
@@ -103,7 +102,7 @@ public class HeadDB extends JavaPlugin {
 
         // Start updater task
         if (config.isUpdaterEnabled()) {
-            this.getServer().getScheduler().runTaskTimerAsynchronously(this, () -> this.headDatabase.update().thenAccept(heads -> DATABASE_UPDATE_ACTION.accept(config, heads)), 86400L * 20L, 86400L * 20L);
+            this.getServer().getScheduler().runTaskTimerAsynchronously(this, () -> this.headDatabase.update().thenAcceptAsync(this::catalogReady, Compatibility.getMainThreadExecutor(this)), 86400L * 20L, 86400L * 20L);
         }
 
         if (!Compatibility.IS_PAPER) {
@@ -125,6 +124,7 @@ public class HeadDB extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        ItemFactoryRegistry.clearCache();
         PageRegistry.INSTANCE.getPages().keySet().forEach(InventoryView::close);
         if (this.playerStorage != null) {
             this.playerStorage.save();
@@ -167,24 +167,18 @@ public class HeadDB extends JavaPlugin {
         return headApi;
     }
 
-    private static final BiConsumer<Config, List<Head>> DATABASE_UPDATE_ACTION = (config, heads) -> {
-        int total = heads.size();
-        LOGGER.info("Loaded {} heads!", total);
-
-        if (config.isPreloadHeads() && total > 0) {
-            int[] milestones = {25, 50, 75, 100};
-            int nextMilestoneIndex = 0;
-
-            for (int i = 0; i < total; i++) {
-                heads.get(i).getItem(); // Loads the ItemStack in memory
-
-                int percent = (int) (((i + 1) / (double) total) * 100);
-                if (nextMilestoneIndex < milestones.length && percent >= milestones[nextMilestoneIndex]) {
-                    LOGGER.info("Preloading heads... {}%", milestones[nextMilestoneIndex]);
-                    nextMilestoneIndex++;
-                }
+    private void catalogReady(List<Head> heads) {
+        if (!isEnabled()) {
+            return;
+        }
+        ItemFactoryRegistry.clearCache();
+        menuManager.registerDefaults(this, heads);
+        if (getCfg().isPreloadHeads()) {
+            int count = Math.min(heads.size(), Math.clamp(getCfg().getHeadsMenuRows(), 1, 6) * 9);
+            for (int i = 0; i < count; i++) {
+                heads.get(i).getItem();
             }
         }
-    };
-
+        LOGGER.info("Loaded {} heads. Category pages will be built on demand.", heads.size());
+    }
 }

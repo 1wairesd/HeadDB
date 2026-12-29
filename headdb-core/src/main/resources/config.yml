@@ -3,8 +3,12 @@
 # The remote database is updated at 00:00 UTC every day, schedule it after that.
 updater: true
 
-# If enabled head items will be preloaded on startup.
-preloadHeads: true
+# Maximum number of cached head item prototypes. Set to 0 to disable.
+itemCache:
+  maxSize: 2048
+
+# Legacy option: warm at most one page of items instead of the entire catalog.
+preloadHeads: false
 
 # If enabled players will return to the page they were already on when opening the menu multiple times.
 # Example: Player is on page 10 of the category, next time they open that category they will start from that page instead of the first.

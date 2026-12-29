@@ -13,7 +13,7 @@ import com.github.thesilentpro.headdb.core.HeadDB;
 import com.github.thesilentpro.headdb.core.config.CustomCategory;
 import com.github.thesilentpro.headdb.core.menu.gui.CustomCategoriesGUI;
 import com.github.thesilentpro.headdb.core.menu.gui.HeadsGUI;
-import com.github.thesilentpro.headdb.core.util.Compatibility;
+import com.github.thesilentpro.headdb.api.model.Head;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -31,42 +31,44 @@ public class MenuManager {
         this.customCategoriesGui = null;
     }
 
-    public void registerDefaults(HeadDB plugin) {
-        for (String knownCategory : plugin.getHeadApi().findKnownCategories()) {
-            plugin.getHeadApi().findByCategory(knownCategory).thenAcceptAsync(heads -> {
-                try {
-                    String key = knownCategory.replace(" ", "_").replace("&", "_");
-                    
-                    // Try to get title from categoryTitles first
-                    String titleStr = plugin.getMenuConfig().getButtonName("category", "categoryTitles." + knownCategory, null);
-                    Component title;
-                    
-                    if (titleStr != null) {
-                        // Use specific category title
-                        title = plugin.getMenuConfig().parseComponent(titleStr);
+    public void registerDefaults(HeadDB plugin, List<Head> catalog) {
+        guis.clear();
+        Map<String, List<Head>> categories = catalog.stream().collect(Collectors.groupingBy(Head::getCategory));
+        for (var entry : categories.entrySet()) {
+            String knownCategory = entry.getKey();
+            List<Head> heads = entry.getValue();
+            try {
+                String key = knownCategory.replace(" ", "_").replace("&", "_");
+
+                // Try to get title from categoryTitles first
+                String titleStr = plugin.getMenuConfig().getButtonName("category", "categoryTitles." + knownCategory, null);
+                Component title;
+
+                if (titleStr != null) {
+                    // Use specific category title
+                    title = plugin.getMenuConfig().parseComponent(titleStr);
+                } else {
+                    // Use template with {category} placeholder
+                    titleStr = plugin.getMenuConfig().getTitle("category", "<red>HeadDB <gray>» <gold>{category}");
+
+                    if (titleStr.contains("{category}")) {
+                        // Get localized category name component
+                        Component categoryNameComponent = plugin.getMenuConfig().getButtonNameComponent("main", "categoryButtons." + knownCategory,
+                            plugin.getLocalization().getConsoleMessage("menu.main.category." + knownCategory.toLowerCase(Locale.ROOT) + ".name")
+                                .orElse(Component.text(knownCategory))
+                        );
+
+                        // Parse title template and replace {category} with the component
+                        Component titleTemplate = plugin.getMenuConfig().parseComponent(titleStr.replace("{category}", "CATEGORY_PLACEHOLDER"));
+                        title = titleTemplate.replaceText(builder -> builder.matchLiteral("CATEGORY_PLACEHOLDER").replacement(categoryNameComponent));
                     } else {
-                        // Use template with {category} placeholder
-                        titleStr = plugin.getMenuConfig().getTitle("category", "<red>HeadDB <gray>» <gold>{category}");
-                        
-                        if (titleStr.contains("{category}")) {
-                            // Get localized category name component
-                            Component categoryNameComponent = plugin.getMenuConfig().getButtonNameComponent("main", "categoryButtons." + knownCategory, 
-                                plugin.getLocalization().getConsoleMessage("menu.main.category." + knownCategory.toLowerCase(Locale.ROOT) + ".name")
-                                    .orElse(Component.text(knownCategory))
-                            );
-                            
-                            // Parse title template and replace {category} with the component
-                            Component titleTemplate = plugin.getMenuConfig().parseComponent(titleStr.replace("{category}", "CATEGORY_PLACEHOLDER"));
-                            title = titleTemplate.replaceText(builder -> builder.matchLiteral("CATEGORY_PLACEHOLDER").replacement(categoryNameComponent));
-                        } else {
-                            title = plugin.getMenuConfig().parseComponent(titleStr);
-                        }
+                        title = plugin.getMenuConfig().parseComponent(titleStr);
                     }
-                    register(key, new HeadsGUI(plugin, key, title, heads));
-                } catch (Throwable ex) {
-                    LOGGER.error("Failed to register known category: {}", knownCategory, ex);
                 }
-            }, Compatibility.getMainThreadExecutor(plugin));
+                register(key, new HeadsGUI(plugin, key, title, heads));
+            } catch (Throwable ex) {
+                LOGGER.error("Failed to register known category: {}", knownCategory, ex);
+            }
         }
 
         // Load custom categories

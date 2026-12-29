@@ -58,7 +58,7 @@ public class MainMenu extends SimplePage {
             Arrays.asList(11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 29, 30, 31, 32, 33));
         this.categorySlots = slotsList.stream().mapToInt(Integer::intValue).toArray();
 
-        plugin.getHeadApi().onReady().thenAccept(heads -> {
+        plugin.getHeadApi().onReady().thenAcceptAsync(heads -> {
             LOGGER.debug("RENDER THREAD = {}", Thread.currentThread().getName());
             renderCategoryButtons(plugin, heads);
             renderLocalButton(plugin);
@@ -68,7 +68,7 @@ public class MainMenu extends SimplePage {
             renderInfoButton(plugin);
             fillBorder(plugin, this);
             reRender();
-        });
+        }, Compatibility.getMainThreadExecutor(plugin));
     }
 
     private void renderCategoryButtons(HeadDB plugin, List<Head> heads) {
@@ -142,6 +142,9 @@ public class MainMenu extends SimplePage {
                 }
 
                 HeadsGUI gui = plugin.getMenuManager().get(category.replace(" ", "_").replace("&", "_"));
+                if (gui == null) {
+                    return;
+                }
                 int page = plugin.getCfg().isTrackPage() ? gui.getGuiRegistry().getCurrentPage(player.getUniqueId(), gui.getKey()).orElse(0) : 0;
                 gui.open(player, page);
                 Compatibility.playSound(player, plugin.getSoundConfig().get("menu.open"));

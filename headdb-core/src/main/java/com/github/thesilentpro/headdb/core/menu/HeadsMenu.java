@@ -8,8 +8,7 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
 import com.github.thesilentpro.grim.button.SimpleButton;
-import com.github.thesilentpro.grim.gui.GUI;
-import com.github.thesilentpro.grim.page.PaginatedSimplePage;
+import com.github.thesilentpro.grim.page.SimplePage;
 import com.github.thesilentpro.headdb.api.model.Head;
 import com.github.thesilentpro.headdb.core.HeadDB;
 import com.github.thesilentpro.headdb.core.factory.ItemFactoryRegistry;
@@ -18,18 +17,14 @@ import com.github.thesilentpro.headdb.core.util.Compatibility;
 
 import net.kyori.adventure.text.Component;
 
-public class HeadsMenu extends PaginatedSimplePage {
+public class HeadsMenu extends SimplePage {
 
-    public HeadsMenu(HeadDB plugin, GUI<Integer> gui, Component title, List<Head> heads) {
-        super(gui, title, 
-            plugin.getMenuConfig().getSize("category", 6),
-            plugin.getMenuConfig().getButtonSlot("category", "controls.back", 48),
-            plugin.getMenuConfig().getButtonSlot("category", "controls.info", 49),
-            plugin.getMenuConfig().getButtonSlot("category", "controls.next", 50)
-        );
+    public HeadsMenu(HeadDB plugin, Component title, List<Head> heads, List<Integer> slots) {
+        super(title, plugin.getMenuConfig().getSize("category", 6));
         preventInteraction();
-        for (Head head : heads) {
-            addButton(new SimpleButton(head.getItem(), ctx -> {
+        for (int i = 0; i < heads.size(); i++) {
+            Head head = heads.get(i);
+            setButton(slots.get(i), new SimpleButton(head.getItem(), ctx -> {
                 Player player = (Player) ctx.event().getWhoClicked();
                 if (ctx.event().getClick() == ClickType.DROP) {
                     // TODO: Manage head
@@ -77,8 +72,5 @@ public class HeadsMenu extends PaginatedSimplePage {
                 }
             }
         }
-        
-        reRender();
     }
-
 }
